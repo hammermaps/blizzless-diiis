@@ -134,10 +134,16 @@ Der Client akzeptiert das ohne sichtbare Beschwerde.
 
 ### Weltdaten (Flags `e0`)
 
-| Sitzung | Rahmen | zlib-Nutzlast | entpackt |
-|---|---|---|---|
-| `conn002-gs` | 13.831 B | 13.827 B | 29.792 B |
-| `conn003-gs` | 13.540 B | 13.536 B | **29.309 B** |
+| Lauf | Sitzung | Rahmen | Nutzlast | entpackt |
+|---|---|---|---|---|
+| 20261128-180934 | `conn002-gs` | 13.831 B | 13.827 B | 29.792 B |
+| 20261128-180934 | `conn003-gs` | 13.540 B | 13.536 B | 29.309 B |
+| 20261128-200402 | `conn002-gs` | 14.551 B | 14.547 B | 32.726 B |
+
+Die Nutzlast ist **deflate ohne Prüfsumme am Ende**: `zlib.decompress` meldet
+`incomplete or truncated stream`, weil das Adlersummen-Ende fehlt. Mit rohem deflate
+(`zlib.decompressobj(-15)` nach den zwei Kopfnbytes `78 9c`) geht es vollständig auf.
+`tools/parse_gs_capture.py` macht genau diesen Rückfall.
 
 Entpackt ist der Inhalt zweiteilig:
 
@@ -205,10 +211,12 @@ beginnt (das hat mich bei der ersten Auswertung in die Irre geführt).
    (Opcode `04`) bildet und wie der 33-Byte-Blob im `e0`-Rahmen damit zusammenhängt. Erst danach
    sind Bewegung, Kampf und Inventar lesbar. Kandidaten: HMAC über die Sitzungs-ID, Ableitung aus
    dem Login-Token oder ein Austausch nach dem Muster von `SRP`.
-2. **Weltdaten vergleichen**: die zwei vorliegenden Snapshots sind unterschiedlich gross
-   (29.792 B gegen 29.309 B), betreffen aber vermutlich nicht dasselbe Gebiet. Erst zwei
-   Einstiege in dieselbe Stadt bei gleichem Schwierigkeitsgrad beantworten, ob Blizzard das
-   Layout statisch liefert oder pro Sitzung erzeugt.
+2. **Weltdaten vergleichen**: die drei vorliegenden Snapshots sind unterschiedlich gross
+   (29.792, 29.309 und 32.726 B). Alle beginnen mit `0a 21` (Feld 1, 33 Byte) und teilen danach
+   die Bytes `4e f1 f3 0d 2b`, weichen aber im 33-Byte-Blob und in der Groesse ab - der Blob ist
+   also sitzungsspezifisch, der Rest nicht ohne weiteres vergleichbar. Ob das am unterschiedlichen
+   Gebiet liegt oder an pro Sitzung erzeugtem Layout, beantwortet erst ein zweiter Einstieg in
+   dieselbe Stadt bei gleichem Schwierigkeitsgrad.
 3. **Partyzustand**: `D3.Party.ScreenStatus`/`LockReasons` auswerten, um den Unterschied zwischen
    privatem Spiel und öffentlicher Gruppe im Protokoll zu benennen.
 

@@ -29,6 +29,16 @@ def frames(data):
         raise ValueError(f"{len(data) - offset} Restbytes nach dem letzten Rahmen")
 
 
+def unpack(payload):
+    """Entpackt eine e0-Nutzlast. Sie ist deflate ohne Prüfsumme am Ende: zlib meldet
+    'incomplete or truncated stream', deshalb der Rückfall auf rohes deflate nach den zwei
+    Kopfnbytes."""
+    try:
+        return zlib.decompress(payload)
+    except zlib.error:
+        return zlib.decompressobj(-15).decompress(payload[2:])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("path", type=pathlib.Path)
@@ -46,10 +56,10 @@ def main():
         total += length
         if args.dump is not None and index == args.dump:
             print(f"Rahmen {index} @ {offset}: flags {flags:#04x}, {length} B")
-            print(payload.hex(" "))
+            print(payload[:256].hex(" ") + (" ..." if len(payload) > 256 else ""))
             if flags == 0xE0:
                 try:
-                    unpacked = zlib.decompress(payload)
+                    unpacked = unpack(payload)
                     print(f"\nzlib: {len(payload)} B -> {len(unpacked)} B")
                     print(unpacked[:256].hex(" "))
                 except zlib.error as error:
