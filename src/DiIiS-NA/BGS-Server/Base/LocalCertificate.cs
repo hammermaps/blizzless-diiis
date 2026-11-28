@@ -30,6 +30,14 @@ namespace DiIiS_NA.LoginServer.Base
 		public static string PfxPath => Path.Combine(Folder, "bnetserver.p12");
 		public static string CaCertPath => Path.Combine(Folder, "D3Offline-LocalCA.cer");
 
+		/// <summary>
+		/// The signing CA including its private key. Keeping it lets a new server certificate be
+		/// issued for changed names without replacing the CA - a replaced CA would silently lose the
+		/// client's trust and every TLS connection would fail afterwards.
+		/// </summary>
+		public static string CaKeyPath => Path.Combine(Folder, "D3Offline-LocalCA.p12");
+		private const string CaKeyPassword = "123";
+
 		public static X509Certificate2 Load() => X509CertificateLoader.LoadPkcs12FromFile(PfxPath, PfxPassword);
 
 		/// <summary>
@@ -65,14 +73,34 @@ namespace DiIiS_NA.LoginServer.Base
 			var notBefore = DateTimeOffset.UtcNow.AddDays(-1);
 			var notAfter = notBefore.AddYears(5);
 
-			using var caKey = RSA.Create(2048);
-			var caRequest = new CertificateRequest($"CN=D3Offline Local CA ({Environment.MachineName})", caKey,
-				HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
-			caRequest.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, true, 0, true));
-			caRequest.CertificateExtensions.Add(new X509KeyUsageExtension(
-				X509KeyUsageFlags.KeyCertSign | X509KeyUsageFlags.CrlSign, true));
-			caRequest.CertificateExtensions.Add(new X509SubjectKeyIdentifierExtension(caRequest.PublicKey, false));
-			using var ca = caRequest.CreateSelfSigned(notBefore, notAfter);
+			X509Certificate2 ca = null;
+			try
+			{
+				if (File.Exists(CaKeyPath))
+				{
+					ca = X509CertificateLoader.LoadPkcs12FromFile(CaKeyPath, CaKeyPassword);
+					Logger.Info("Re-issuing the server certificate from the existing CA; the client's trust stays valid.");
+				}
+			}
+			catch (CryptographicException e)
+			{
+				Logger.WarnException(e, "The stored CA key could not be read; a new CA will be created and must be trusted again.");
+				ca = null;
+			}
+
+			if (ca == null)
+			{
+				using var caKey = RSA.Create(2048);
+				var caRequest = new CertificateRequest($"CN=D3Offline Local CA ({Environment.MachineName})", caKey,
+					HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+				caRequest.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, true, 0, true));
+				caRequest.CertificateExtensions.Add(new X509KeyUsageExtension(
+					X509KeyUsageFlags.KeyCertSign | X509KeyUsageFlags.CrlSign, true));
+				caRequest.CertificateExtensions.Add(new X509SubjectKeyIdentifierExtension(caRequest.PublicKey, false));
+				using var created = caRequest.CreateSelfSigned(notBefore, notAfter);
+				ca = X509CertificateLoader.LoadPkcs12(created.Export(X509ContentType.Pkcs12, CaKeyPassword), CaKeyPassword);
+				File.WriteAllBytes(CaKeyPath, ca.Export(X509ContentType.Pkcs12, CaKeyPassword));
+			}
 
 			using var serverKey = RSA.Create(2048);
 			var serverRequest = new CertificateRequest($"CN={DefaultHostNames[0]}", serverKey,

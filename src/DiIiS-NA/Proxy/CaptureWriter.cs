@@ -21,11 +21,15 @@ namespace DiIiS_NA.Proxy
 
 		public CaptureWriter(string directory, int previewBytes)
 		{
-			_directory = Path.GetFullPath(string.IsNullOrWhiteSpace(directory) ? "captures" : directory);
+			var root = Path.GetFullPath(string.IsNullOrWhiteSpace(directory) ? "captures" : directory);
+
+			// Every start gets its own directory. The dumps are named after the connection number, so
+			// without this a second run would silently overwrite the dumps of the first one.
+			_directory = Path.Combine(root, $"run-{DateTime.Now:yyyyMMdd-HHmmss}");
 			Directory.CreateDirectory(_directory);
 			_previewBytes = Math.Max(64, previewBytes);
 
-			var path = Path.Combine(_directory, $"capture-{DateTime.Now:yyyyMMdd-HHmmss}.log");
+			var path = Path.Combine(_directory, "capture.log");
 			_log = new StreamWriter(new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read))
 			{
 				AutoFlush = true
@@ -112,6 +116,7 @@ namespace DiIiS_NA.Proxy
 		private readonly FileStream _clientToServer;
 		private readonly FileStream _serverToClient;
 		private readonly CaptureWriter _owner;
+		private readonly object _sync = new();
 		private int _clientBytes;
 		private int _serverBytes;
 
@@ -127,8 +132,15 @@ namespace DiIiS_NA.Proxy
 
 		internal void Dump(bool fromClient, byte[] data, int length)
 		{
-			if (fromClient) _clientToServer.Write(data, 0, length);
-			else _serverToClient.Write(data, 0, length);
+			// FileStream is not thread safe, and a connection is fed from both directions. The pump
+			// loops use one stream each, so this is a guard rather than a fix for an observed
+			// corruption: a dump read while the session is still running only looks broken because
+			// the buffered tail is missing.
+			lock (_sync)
+			{
+				if (fromClient) _clientToServer.Write(data, 0, length);
+				else _serverToClient.Write(data, 0, length);
+			}
 		}
 
 		public void Record(bool fromClient, byte[] data, int length)

@@ -59,18 +59,10 @@ namespace DiIiS_NA.Proxy
 				ListenAsync("bnet", _config.BnetPort, _config.UpstreamBnetHost, _config.UpstreamBnetPort, cancellation)
 			};
 
-			Task gameServerListener;
-			if (string.IsNullOrWhiteSpace(_config.UpstreamGameServerHost))
-			{
-				Logger.Warn("No [Proxy] UpstreamGameServerHost configured yet: only Battle.net traffic is captured. " +
-				            "The capture log names the game server address as soon as the client receives it.");
-				gameServerListener = Task.CompletedTask;
-			}
-			else
-			{
-				gameServerListener = ListenAsync("gs", _config.GameServerPort,
-					_config.UpstreamGameServerHost, _config.UpstreamGameServerPort, cancellation);
-			}
+			// The game server listener is always active: the target comes from the socket (iptables
+			// redirect), the configured address is only used when a connection was not redirected.
+			var gameServerListener = ListenAsync("gs", _config.GameServerPort,
+				_config.UpstreamGameServerHost, _config.UpstreamGameServerPort, cancellation);
 
 			await Task.WhenAll(listeners.Concat(new[] { gameServerListener })).ConfigureAwait(false);
 
@@ -120,6 +112,17 @@ namespace DiIiS_NA.Proxy
 			try
 			{
 				client.NoDelay = true;
+
+				// A redirected game connection knows its real target; the configured address is only a
+				// fallback for connections that were not redirected.
+				var original = endpoint == "gs" ? TryGetOriginalDestination(client) : null;
+				if (original != null)
+				{
+					upstreamHost = original.Address.ToString();
+					upstreamPort = original.Port;
+					_capture.Note($"{connection.Name} original destination {upstreamHost}:{upstreamPort}");
+				}
+
 				var clientStream = await SniffAsync(client, connection, cancellation).ConfigureAwait(false);
 				if (clientStream == null)
 				{
@@ -168,6 +171,41 @@ namespace DiIiS_NA.Proxy
 		/// Decides from the first byte whether the connection speaks TLS (0x16 = handshake record) or
 		/// plain HTTP, exactly like the emulator's own sniffer has to.
 		/// </summary>
+		/// <summary>
+		/// Reads the destination the client originally wanted. The iptables rule that routes the game
+		/// connection here rewrites the target to 127.0.0.1, and Battle.net hands out a different game
+		/// server address per session - so the real target has to come from the socket itself instead
+		/// of a configured address.
+		/// </summary>
+		private static IPEndPoint TryGetOriginalDestination(TcpClient client)
+		{
+			if (!OperatingSystem.IsLinux()) return null;
+
+			try
+			{
+				// SOL_IP = 0, SO_ORIGINAL_DST = 80, struct sockaddr_in = 16 bytes
+				var address = new byte[16];
+				var length = (uint)address.Length;
+				var result = getsockopt(
+					client.Client.Handle.ToInt32(), 0, 80, address, ref length);
+
+				if (result != 0 || length < 8) return null;
+
+				var port = (address[2] << 8) | address[3];
+				var ip = new IPAddress(new[] { address[4], address[5], address[6], address[7] });
+
+				if (port == 0 || IPAddress.IsLoopback(ip)) return null;
+				return new IPEndPoint(ip, port);
+			}
+			catch
+			{
+				return null;
+			}
+		}
+
+		[System.Runtime.InteropServices.DllImport("libc", SetLastError = true)]
+		private static extern int getsockopt(int socket, int level, int optionName, byte[] optionValue, ref uint optionLength);
+
 		private async Task<ClientSide> SniffAsync(TcpClient client, ConnectionCapture connection, CancellationToken cancellation)
 		{
 			var stream = client.GetStream();
