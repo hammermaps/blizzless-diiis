@@ -217,6 +217,14 @@ beginnt (das hat mich bei der ersten Auswertung in die Irre geführt).
    also sitzungsspezifisch, der Rest nicht ohne weiteres vergleichbar. Ob das am unterschiedlichen
    Gebiet liegt oder an pro Sitzung erzeugtem Layout, beantwortet erst ein zweiter Einstieg in
    dieselbe Stadt bei gleichem Schwierigkeitsgrad.
+
+   Vergleich zweier Laeufe (Stadt 18:09 gegen conn003 aus 20:04), beide Akt 1 normal:
+   Laengen 29.309 und 29.314 B, 37,9 % der Bytes gleich, davon 21,7 % beidseitige Nullen also
+   16,2 % echte Uebereinstimmung; im 8-Byte-Raster sind von 3.659 Werten 1.042 gleich (28,5 %),
+   die ersten sechs Werte stimmen ueberein. Von den Abweichungen teilen nur 111 die oberen und
+   100 die unteren vier Bytes, und nur 2,9 % sind betragsmaessig kleine Zahlen - es sind also
+   keine reinen Objekt-IDs, die den Unterschied erklaeren. Ohne Bestaetigung, dass beide
+   Mitschnitte dieselbe Stelle zeigen, ist das nicht entscheidbar.
 3. **Partyzustand**: `D3.Party.ScreenStatus`/`LockReasons` auswerten, um den Unterschied zwischen
    privatem Spiel und öffentlicher Gruppe im Protokoll zu benennen.
 
