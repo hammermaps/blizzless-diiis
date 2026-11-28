@@ -223,8 +223,14 @@ beginnt (das hat mich bei der ersten Auswertung in die Irre geführt).
    16,2 % echte Uebereinstimmung; im 8-Byte-Raster sind von 3.659 Werten 1.042 gleich (28,5 %),
    die ersten sechs Werte stimmen ueberein. Von den Abweichungen teilen nur 111 die oberen und
    100 die unteren vier Bytes, und nur 2,9 % sind betragsmaessig kleine Zahlen - es sind also
-   keine reinen Objekt-IDs, die den Unterschied erklaeren. Ohne Bestaetigung, dass beide
-   Mitschnitte dieselbe Stelle zeigen, ist das nicht entscheidbar.
+   keine reinen Objekt-IDs, die den Unterschied erklaeren.
+
+   Mit `difflib.SequenceMatcher` (autojunk=False) liegen 13.915 von 29.314 Bytes in gleichen
+   Bloecken (47,5 %), und zwar an denselben Versaetzen: 2.055 B bei 1033, 2.053 B bei 20.109
+   (neu 20.121), 746 B bei 14, 292 B bei 3336. Die Abweichungen sitzen als viele kleine Luecken
+   von 1-8 Bytes dazwischen. Gedeutet: die Blockstruktur des Weltdaten-Containers ist zwischen
+   zwei unabhaengig erzeugten Spielen derselben Stelle gleich, die Werte darin werden pro Spiel
+   neu belegt. Ein 12-Byte-Versatz (20.109 -> 20.121) zeigt zusaetzlich eine Einfuegung.
 3. **Partyzustand**: `D3.Party.ScreenStatus`/`LockReasons` auswerten, um den Unterschied zwischen
    privatem Spiel und öffentlicher Gruppe im Protokoll zu benennen.
 
