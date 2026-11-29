@@ -70,6 +70,17 @@ namespace DiIiS_NA.LoginServer
 			get => GetBoolean(nameof(UnlockDifficultyLevels), true);
 			set => Set(nameof(UnlockDifficultyLevels), value);
 		}
+
+		/// <summary>
+		/// Schreibt die Login-Antwort als Rohbytes nach logs/logon_answer-*.bin. Damit laesst sich
+		/// Feld fuer Feld gegen die aufgezeichnete Antwort des echten Dienstes vergleichen, statt
+		/// aus dem Clientverhalten zu raten.
+		/// </summary>
+		public bool DumpLogonAnswer
+		{
+			get => GetBoolean(nameof(DumpLogonAnswer), false);
+			set => Set(nameof(DumpLogonAnswer), value);
+		}
 		
 		/// <summary>
 		///	Motd text

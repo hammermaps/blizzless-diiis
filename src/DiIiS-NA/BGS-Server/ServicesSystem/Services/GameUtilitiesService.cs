@@ -25,6 +25,8 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
 {
     public class InitialLoginTask
     {
+        private static readonly DiIiS_NA.Core.Logging.Logger Logger = LogManager.CreateLogger("InitialLogin");
+
         private BattleClient Client;
 
         public InitialLoginTask(BattleClient inClient)
@@ -209,6 +211,9 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                 .SetServiceId(Client.GuildChannelsRevealed ? 0U : 1U)
                 .SetLoginData(Init);
 
+            if (LoginServerConfig.Instance.DumpLogonAnswer)
+                DumpLogonAnswerBytes(res.Build().ToByteString());
+
             // Build notification
             bgs.protocol.notification.v1.Notification.Builder builder =
                 bgs.protocol.notification.v1.Notification.CreateBuilder();
@@ -235,6 +240,23 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             {
                 Client.GuildChannelsRevealed = true;
                 GuildManager.ReplicateGuilds(Client.Account.GameAccount);
+            }
+        }
+
+        private void DumpLogonAnswerBytes(ByteString payload)
+        {
+            try
+            {
+                var directory = System.IO.Path.Combine(AppContext.BaseDirectory, "logs");
+                System.IO.Directory.CreateDirectory(directory);
+                var path = System.IO.Path.Combine(directory,
+                    $"logon_answer-{DateTime.Now:yyyyMMdd-HHmmss}.bin");
+                System.IO.File.WriteAllBytes(path, payload.ToByteArray());
+                Logger.Trace($"Login-Antwort geschrieben: {path} ({payload.Length} B)");
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn($"Login-Antwort konnte nicht geschrieben werden: {ex.Message}");
             }
         }
     }
