@@ -261,3 +261,38 @@ in Rahmen und entpackt die `e0`-Nutzlast:
 python3 tools/parse_gs_capture.py captures/conn003-gs-s2c.bin
 python3 tools/parse_gs_capture.py captures/conn003-gs-s2c.bin --dump 1   # Weltdaten
 ```
+
+## Was der echte Dienst zusaetzlich tut (Stand Mitschnitt 2026-11-29)
+
+Die Aufzeichnung des ersten Akts enthaelt neun Kennungen, fuer die dieser Server keine
+Nachrichtenklasse hat. Sie sind **serverseitig** (s2c), der Client schickt sie nie — der
+Emulator verpasst beim Empfangen also nichts, er sendet an diesen Stellen weniger oder
+anders als der echte Dienst:
+
+| Kennung | Anzahl | Groessen        | Verhalten                          |
+|---------|--------|-----------------|------------------------------------|
+| 777     | 6      | 24–194 B        | nur beim Laufen                    |
+| 778     | 7      | 41–111 B        | nur beim Laufen                    |
+| 649     | 3      | 23–242 B        | nur beim Laufen                    |
+| 651     | 1      | 29 B            | nur beim Laufen                    |
+| 905     | 1      | 44 B            | nur beim Laufen                    |
+| 907     | 2      | 179–264 B       | nur beim Laufen                    |
+| 587     | 4      | 28–194 B        | 3 von 4 beim Laufen, eine beim Start |
+| 648     | 1      | 753 B           | im Stand                           |
+| 841     | 1      | 60 B            | im Stand, beim Betreten            |
+
+"Beim Laufen" heisst: im Zeitfenster einer Client-Nachricht 135 (`ACDClientTranslateMessage`),
+die der Client ausschliesslich beim Bewegen schickt. `tools/split_capture.py` leitet die
+Fenster daraus ab und schreibt die Einordnung in `unknown_opcodes.txt`.
+
+Bekannte Abweichung: der echte Dienst quittiert jede Bewegungsmeldung des Clients mit einer
+Nachricht aus der 777/778-Familie. Dieser Server antwortet nur mit `ACDTranslateSyncMessage`,
+und nur wenn die gemeldete Position um mehr als 300 Einheiten abweicht
+(`Player.cs`, `OnPlayerMovement`). Das Layout von 777/778 ist nicht bekannt — aus dem Client
+laesst es sich nicht holen: die Namenstabelle im `.rdata` (315 Eintraege, z. B.
+`ACDClientTranslateMessage` @ `0x1410bb078`) haengt an Datensaetzen ohne Zahlenfeld, und auf
+diese Datensaetze zeigt kein Code. Die Kennung entsteht dort als Konstante im Code.
+
+Namenlos, aber nicht bedeutungslos: `GameMessage.UnknownOpcodeCounts` zaehlt zur Laufzeit jede
+Kennung ohne Nachrichtenklasse, damit sichtbar bleibt, ob der Client doch etwas schickt, das
+hier fehlt.
