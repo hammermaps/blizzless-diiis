@@ -130,6 +130,7 @@ def collect(run, opcodes, direction_filter=None, conn_filter=None):
                 "name": opcodes.get(opcode, f"?{opcode}"),
                 "size": len(payload),
                 "flag": flags,
+                "payload": payload,
             })
     return records
 
