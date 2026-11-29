@@ -57,6 +57,7 @@ def main():
     counts = collections.Counter()
     sizes = collections.defaultdict(collections.Counter)
     first_seen = {}
+    unknown = {}
 
     try:
         for record in records:
@@ -64,6 +65,18 @@ def main():
             counts[stem] += 1
             sizes[stem][record["size"]] += 1
             first_seen.setdefault(stem, record["time"] or "--:--:--")
+
+            # Kennungen ohne Eintrag in Opcodes.cs sammeln: sie sind die Kandidaten fuer die
+            # Binaeranalyse, und der Eintrag fuer die Tabelle laesst sich direkt abschreiben.
+            if record["name"].startswith("?"):
+                info = unknown.setdefault(record["id"], {
+                    "count": 0, "sizes": collections.Counter(), "dirs": set(),
+                    "first": record["time"], "last": record["time"], "sample": record["payload"],
+                })
+                info["count"] += 1
+                info["sizes"][record["size"]] += 1
+                info["dirs"].add(record["dir"])
+                info["last"] = record["time"]
 
             if stem not in handles:
                 handles[stem] = (target / f"{stem}.log").open("w", encoding="utf-8")
@@ -88,8 +101,23 @@ def main():
             size_list = ", ".join(f"{size}B x{rep}" for size, rep in sizes[stem].most_common(3))
             out.write(f"  {n:>7}  {opcode:>4}  {name:<34} {size_list:<24} {first_seen[stem]}\n")
 
+    unknown_path = target / "unknown_opcodes.txt"
+    with unknown_path.open("w", encoding="utf-8") as out:
+        out.write(f"# {run.name}: Kennungen ohne Eintrag in Opcodes.cs\n")
+        out.write("# Je Kennung: Anzahl, Groessen, Richtung, Zeitraum, Beispiel-Nutzlast,\n")
+        out.write("# Vorschlag fuer die Tabelle - Name nach der Analyse ersetzen.\n\n")
+        for opcode in sorted(unknown):
+            info = unknown[opcode]
+            size_list = ", ".join(f"{size}B x{rep}" for size, rep in info["sizes"].most_common(4))
+            out.write(f"{opcode}  {info['count']}x  {'/'.join(sorted(info['dirs']))}  "
+                      f"{size_list}  {info['first']}..{info['last']}\n")
+            out.write(f"    Beispiel: {info['sample'].hex(' ')}\n")
+            out.write(f"    -> Opcodes.cs:  Unknown{opcode} = {opcode},\n\n")
+
     print(f"{sum(counts.values())} Nachrichten in {len(counts)} Dateien -> {target}")
     print(f"  Uebersicht: {index}")
+    if unknown:
+        print(f"  Unbekannte Kennungen: {len(unknown)} -> {unknown_path}")
 
 
 if __name__ == "__main__":
