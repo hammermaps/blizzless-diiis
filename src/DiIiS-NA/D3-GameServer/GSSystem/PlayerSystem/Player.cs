@@ -2607,7 +2607,6 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     private void OnPlayerMovement(GameClient client, ACDClientTranslateMessage message)
     {
         Attributes.BroadcastChangedIfRevealed();
-        var a = GetActorsInRange(15f);
 
         #region
 

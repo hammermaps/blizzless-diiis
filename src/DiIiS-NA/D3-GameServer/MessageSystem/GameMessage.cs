@@ -1,5 +1,6 @@
 ﻿using DiIiS_NA.Core.Logging;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -14,6 +15,9 @@ namespace DiIiS_NA.GameServer.MessageSystem
 
 		private static readonly Dictionary<Opcodes, Type> MessageTypes = new Dictionary<Opcodes, Type>();
 		private static readonly Dictionary<Opcodes, Consumers> MessageConsumers = new Dictionary<Opcodes, Consumers>();
+
+		// Kennungen, die der Client schickt und fuer die es hier keine Nachrichtenklasse gibt.
+		private static readonly ConcurrentDictionary<int, int> UnknownOpcodes = new ConcurrentDictionary<int, int>();
 
 		static GameMessage()
 		{
@@ -63,7 +67,14 @@ namespace DiIiS_NA.GameServer.MessageSystem
 			var msg = Allocate<GameMessage>((Opcodes)id);
 			if (msg == null)
 			{
-				Logger.Warn("Received opcode {0} ({1}) with no message class; dropping the rest of its packet.", id, (Opcodes)id);
+				// Der Client schickt je nach Situation auch Kennungen, die diese Tabelle nicht kennt.
+				// Bekannt sind das aus dem Mitschnitt 587, 648, 649, 651, 777, 778, 841, 905 und 907.
+				// Jede nur einmal melden, sonst ueberflutet eine Bewegungsnachricht das Log; die Zahl
+				// bleibt abrufbar, damit sichtbar ist, was dem Server fehlt.
+				var first = !UnknownOpcodes.ContainsKey(id);
+				UnknownOpcodes.AddOrUpdate(id, 1, (_, seen) => seen + 1);
+				if (first)
+					Logger.Warn("Received opcode {0} with no message class; counting it and dropping the rest of its packet.", id);
 				return null;
 			}
 
@@ -71,6 +82,9 @@ namespace DiIiS_NA.GameServer.MessageSystem
 			msg.Parse(buffer);
 			return msg;
 		}
+
+		/// <summary>Kennungen ohne Nachrichtenklasse mit ihrer Anzahl, seit der Server laeuft.</summary>
+		public static IReadOnlyDictionary<int, int> UnknownOpcodeCounts => UnknownOpcodes;
 
 		protected GameMessage() 
 		{
