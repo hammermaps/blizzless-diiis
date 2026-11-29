@@ -17,7 +17,10 @@ namespace DiIiS_NA.Proxy
 		private readonly string _directory;
 		private readonly StreamWriter _log;
 		private readonly int _previewBytes;
+		private readonly string _pausePath;
 		private int _connectionCounter;
+		private bool _paused;
+		private DateTime _pauseChecked = DateTime.MinValue;
 
 		public CaptureWriter(string directory, int previewBytes)
 		{
@@ -35,9 +38,35 @@ namespace DiIiS_NA.Proxy
 				AutoFlush = true
 			};
 			LogPath = path;
+
+			// Anhalten ohne die Verbindung zu kappen: solange diese Datei existiert, wird nichts
+			// geschrieben, die Weiterleitung laeuft unveraendert weiter. Ein Proxy-Neustart wuerde
+			// die laufende Spielverbindung beenden, deshalb der Umweg ueber eine Markierungsdatei.
+			_pausePath = Path.Combine(_directory, ".paused");
 		}
 
 		public string LogPath { get; }
+
+		public string PausePath => _pausePath;
+
+		/// <summary>Prueft hoechstens zweimal je Sekunde, ob die Markierungsdatei existiert.</summary>
+		private bool IsPaused()
+		{
+			var now = DateTime.UtcNow;
+			if ((now - _pauseChecked).TotalMilliseconds < 500)
+				return _paused;
+
+			_pauseChecked = now;
+			var paused = File.Exists(_pausePath);
+			if (paused != _paused)
+			{
+				_paused = paused;
+				Note(paused
+					? "== Aufzeichnung angehalten (Weiterleitung laeuft)"
+					: "== Aufzeichnung fortgesetzt");
+			}
+			return _paused;
+		}
 
 		public void Note(string text)
 		{
@@ -61,6 +90,9 @@ namespace DiIiS_NA.Proxy
 
 		internal void Write(ConnectionCapture connection, bool fromClient, byte[] data, int length, int totalForDirection)
 		{
+			if (IsPaused())
+				return;
+
 			connection.Dump(fromClient, data, length);
 
 			var direction = fromClient ? "C->S" : "S->C";
@@ -124,8 +156,11 @@ namespace DiIiS_NA.Proxy
 		{
 			Name = name;
 			_owner = owner;
-			_clientToServer = new FileStream(clientToServerPath, FileMode.Create, FileAccess.Write, FileShare.Read);
-			_serverToClient = new FileStream(serverToClientPath, FileMode.Create, FileAccess.Write, FileShare.Read);
+			// Puffergroesse 1: eine Aufzeichnung muss waehrend des Laufs lesbar sein. Mit dem
+			// Standardpuffer von 4096 B fehlen auf der Platte bis zu 4 KB je Richtung, und ein
+			// Rahmen, der noch im Puffer liegt, sieht wie ein abgeschnittener Rahmen aus.
+			_clientToServer = new FileStream(clientToServerPath, FileMode.Create, FileAccess.Write, FileShare.Read, 1);
+			_serverToClient = new FileStream(serverToClientPath, FileMode.Create, FileAccess.Write, FileShare.Read, 1);
 		}
 
 		public string Name { get; }
