@@ -44,7 +44,10 @@ def load_opcodes():
         if not m:
             continue
         name, value = m.group(1), int(m.group(2))
-        table.setdefault(value, name)  # erster Treffer gewinnt
+        # Letzter Treffer gewinnt: die Datei enthaelt mehrere Versionsabschnitte, und die
+        # neueren (2.7.4) passen zu dem, was der Client wirklich schickt. In 2.7.1 steht z. B.
+        # 392 als SpongMessagge, in 2.7.4 als SpingMessage.
+        table[value] = name
     return table
 
 
