@@ -2725,12 +2725,12 @@ public class Player : Actor, IMessageConsumer, IUpdateable
             actor.OnPlayerApproaching(this);
 
         VacuumPickup();
-        if (World.Game.OnLoadWorldActions.ContainsKey(World.SNO))
+        if (World.Game.OnLoadWorldActions.TryGetValue(World.SNO, out var worldActions) && worldActions.Count > 0)
         {
             Logger.MethodTrace($"OnLoadWorldActions: {World.SNO}");
-            lock (World.Game.OnLoadWorldActions[World.SNO])
+            lock (worldActions)
             {
-                foreach (var action in World.Game.OnLoadWorldActions[World.SNO])
+                foreach (var action in worldActions)
                 {
                     try
                     {
@@ -2742,18 +2742,18 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                     }
                 }
 
-                World.Game.OnLoadWorldActions[World.SNO].Clear();
+                worldActions.Clear();
             }
         }
 
-        if (World.Game.OnLoadSceneActions.ContainsKey(CurrentScene.SceneSNO.Id))
+        if (World.Game.OnLoadSceneActions.TryGetValue(CurrentScene.SceneSNO.Id, out var sceneActions) && sceneActions.Count > 0)
         {
             Logger.MethodTrace($"OnLoadSceneActions: {CurrentScene.SceneSNO.Id}");
 
             Logger.MethodTrace(World.SNO.ToString());
-            lock (World.Game.OnLoadSceneActions[CurrentScene.SceneSNO.Id])
+            lock (sceneActions)
             {
-                foreach (var action in World.Game.OnLoadSceneActions[CurrentScene.SceneSNO.Id])
+                foreach (var action in sceneActions)
                 {
                     try
                     {
@@ -2765,7 +2765,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                     }
                 }
 
-                World.Game.OnLoadSceneActions[CurrentScene.SceneSNO.Id].Clear();
+                sceneActions.Clear();
             }
         }
 
