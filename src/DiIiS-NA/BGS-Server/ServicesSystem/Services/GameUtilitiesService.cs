@@ -32,6 +32,31 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             Client = inClient;
         }
 
+        /// <summary>
+        /// Setzt die Freischalt-Bits, die der Client gespeichert hat, auf den gewuenschten Stand:
+        /// ADVENTURE_MODE_UNLOCKED aus, alle uebrigen Freischaltungen aus. Nur "nicht setzen" genuegt
+        /// nicht - der Client schickt seine gemerkten Flags mit, deshalb werden sie hier aktiv
+        /// geloescht statt nur nicht gesetzt.
+        /// </summary>
+        private static uint AccountFlagsFor(uint saved)
+        {
+            const uint unlocked = (uint)D3.Account.Digest.Types.Flags.ADVENTURE_MODE_UNLOCKED;
+
+            const uint otherUnlocks =
+                (uint)D3.Account.Digest.Types.Flags.MASTER_DIFFICULTY_UNLOCKED
+                | (uint)D3.Account.Digest.Types.Flags.TORMENT_DIFFICULTY_UNLOCKED
+                | (uint)D3.Account.Digest.Types.Flags.TORMENT_DIFFICULTY_7_AND_OVER_UNLOCKED
+                | (uint)D3.Account.Digest.Types.Flags.HARDCORE_ADVENTURE_MODE_UNLOCKED
+                | (uint)D3.Account.Digest.Types.Flags.HARDCORE_MASTER_DIFFICULTY_UNLOCKED
+                | (uint)D3.Account.Digest.Types.Flags.HARDCORE_TORMENT_DIFFICULTY_UNLOCKED
+                | (uint)D3.Account.Digest.Types.Flags.HARDCORE_TORMENT_DIFFICULTY_7_AND_OVER_UNLOCKED_DEPRECATED;
+
+            var flags = saved | unlocked;
+            return LoginServerConfig.Instance.UnlockDifficultyLevels
+                ? flags | otherUnlocks
+                : flags & ~otherUnlocks;
+        }
+
         public void run()
         {
             InitialLoginData.Builder Init = InitialLoginData.CreateBuilder();
@@ -43,7 +68,7 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             var savedSettings = Client.Account.GameAccount.Settings;
             var GAS = savedSettings.ToBuilder()
                     .ClearHeroListOrder()
-                    .SetAccountFlags(savedSettings.AccountFlags | (uint)D3.Account.Digest.Types.Flags.MASTER_DIFFICULTY_UNLOCKED)
+                    .SetAccountFlags(AccountFlagsFor(savedSettings.AccountFlags))
                     .SetRmtLastUsedCurrency("PLATINUM")
                     .SetRmtPreferredCurrency("PLATINUM")
                 ;
@@ -81,7 +106,6 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
             const int leaderboardEra = 1;
             const int anniversaryEventStatus = 1;
             const int challengeRiftNumber = 1;
-            const bool freeToPlay = true;
             const bool storeStatus = false; // false
             const string catalogDigest = "C42DC6117A7008EDA2006542D6C07EAD096DAD90";
             const string catalogVersion = "633565800390338000";
@@ -93,7 +117,9 @@ namespace DiIiS_NA.LoginServer.ServicesSystem.Services
                 $" OnlineService.Leaderboard.Era={leaderboardEra}" +
                 $" OnlineService.AnniversaryEvent.Status={anniversaryEventStatus}" + //Anniversary Event, 1st Old Tristam
                 $" ChallengeRift.ChallengeNumber={challengeRiftNumber}" + //Rift portal number.
-                $" OnlineService.FreeToPlay={freeToPlay}" + //Shop for Platinum
+                // Der echte Dienst sendet diesen Schluessel nicht; nur wenn der Testbetrieb es
+                // verlangt, wird die Free-to-Play-Variante gemeldet (Platin-Shop).
+                (LoginServerConfig.Instance.FreeToPlay ? " OnlineService.FreeToPlay=true" : "") +
                 $" OnlineService.Store.Status={(storeStatus ? "1" : "0")}" + //Store Status, 0 - Enabled, 1 - Disabled
                 $" OnlineService.Store.ProductCatalogDigest={catalogDigest}" + //China
                 $" OnlineService.Store.ProductCatalogVersion={catalogVersion}" + //Chinese Catalog

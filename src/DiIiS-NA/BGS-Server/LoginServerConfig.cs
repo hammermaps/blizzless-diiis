@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -46,6 +46,29 @@ namespace DiIiS_NA.LoginServer
 		{
 			get => GetBoolean(nameof(MotdEnabled), true);
 			set => Set(nameof(MotdEnabled), value);
+		}
+
+		/// <summary>
+		/// Meldet dem Client <c>OnlineService.FreeToPlay</c>. Der echte Dienst sendet den Schluessel
+		/// gar nicht (im Mitschnitt nachgemessen); eingeschaltet schaltet der Client auf die
+		/// Free-to-Play-Variante mit Platin-Shop um. Aus lassen heisst: Schluessel weglassen.
+		/// </summary>
+		public bool FreeToPlay
+		{
+			get => GetBoolean(nameof(FreeToPlay), false);
+			set => Set(nameof(FreeToPlay), value);
+		}
+
+		/// <summary>
+		/// Meldet die Schwierigkeits-Freischaltungen (Meister, Qual, Qual 7+) im Konto-Flags-Feld.
+		/// Der Client sperrt die Auswahl ohnehin nicht danach -- im Test gemessen: mit geloeschten
+		/// Bits blieben alle Stufen waehlbar. Der Schalter ist deshalb nur fuer die Anzeige und um
+		/// den Zustand echter Konten nachzustellen.
+		/// </summary>
+		public bool UnlockDifficultyLevels
+		{
+			get => GetBoolean(nameof(UnlockDifficultyLevels), true);
+			set => Set(nameof(UnlockDifficultyLevels), value);
 		}
 		
 		/// <summary>
