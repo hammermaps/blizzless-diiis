@@ -30,6 +30,30 @@ def safe(name):
     return cleaned or "unbenannt"
 
 
+def movement_ranges(stamps, gap_seconds=2.0):
+    """Zeitpunkte -> zusammenhaengende Fenster; eine Pause laenger als gap_seconds trennt."""
+    def seconds(text):
+        h, m, rest = text.split(":")
+        return int(h) * 3600 + int(m) * 60 + float(rest)
+
+    windows = []
+    for stamp in stamps:
+        start = seconds(stamp)
+        if windows and start - windows[-1][1] <= gap_seconds:
+            windows[-1][1] = start
+        else:
+            windows.append([start, start])
+    return windows
+
+
+def inside(timestamp, windows):
+    if not timestamp:
+        return False
+    h, m, rest = timestamp.split(":")
+    value = int(h) * 3600 + int(m) * 60 + float(rest)
+    return any(start <= value <= end + 2.0 for start, end in windows)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("run", help="Verzeichnis eines Laufs (capture.log + *.bin)")
@@ -49,6 +73,12 @@ def main():
 
     # Der Proxy laeuft als root, seine Laeufe gehoeren also root. Deshalb standardmaessig
     # in das eigene Verzeichnis schreiben statt neben die Aufzeichnung.
+    # Bewegungsfenster aus der Client-Nachricht 135 ableiten: sie wird nur beim Laufen
+    # geschickt. Damit laesst sich jede unbekannte Kennung als "nur beim Laufen" oder
+    # "auch im Stand" einordnen, ohne die Aufzeichnung von Hand durchzusehen.
+    moving = [r for r in records if r["id"] == 135 and r["time"]]
+    movement_windows = movement_ranges([r["time"] for r in moving])
+
     target = pathlib.Path(args.out) if args.out else pathlib.Path.home() / "capture-analysis" / run.name
     target.mkdir(parents=True, exist_ok=True)
 
@@ -74,6 +104,7 @@ def main():
                     "first": record["time"], "last": record["time"], "sample": record["payload"],
                 })
                 info["count"] += 1
+                info["moving"] = info.get("moving", 0) + (1 if inside(record["time"], movement_windows) else 0)
                 info["sizes"][record["size"]] += 1
                 info["dirs"].add(record["dir"])
                 info["last"] = record["time"]
@@ -112,6 +143,14 @@ def main():
             out.write(f"{opcode}  {info['count']}x  {'/'.join(sorted(info['dirs']))}  "
                       f"{size_list}  {info['first']}..{info['last']}\n")
             out.write(f"    Beispiel: {info['sample'].hex(' ')}\n")
+            share = info.get("moving", 0)
+            if share == info["count"]:
+                hint = "nur beim Laufen"
+            elif share == 0:
+                hint = "auch im Stand"
+            else:
+                hint = f"{share} von {info['count']} beim Laufen"
+            out.write(f"    Verhalten: {hint} (Bewegung aus Kennung 135 abgeleitet)\n")
             out.write(f"    -> Opcodes.cs:  Unknown{opcode} = {opcode},\n\n")
 
     print(f"{sum(counts.values())} Nachrichten in {len(counts)} Dateien -> {target}")
