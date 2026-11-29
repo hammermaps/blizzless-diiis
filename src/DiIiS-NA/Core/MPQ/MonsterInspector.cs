@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using DiIiS_NA.Core.MPQ.FileFormats;
 using DiIiS_NA.GameServer.Core.Types.SNO;
+using DiIiS_NA.GameServer.Core.Types.TagMap;
 
 namespace DiIiS_NA.Core.MPQ
 {
@@ -79,6 +80,16 @@ namespace DiIiS_NA.Core.MPQ
                 }
 
                 Console.WriteLine($"{kv.Key,7}  {kv.Value.Name}  skills={monster.SkillDeclarations.Length}  skillKit={monster.SNOSkillKit}");
+
+                // TeamID steht am Akteur, nicht am Monsterdatensatz. Es entscheidet, ob zwei
+                // Kreaturen ueberhaupt aufeinander schiessen duerfen (Miliz gegen Untote).
+                var teamLine = "";
+                if (data.Assets[SNOGroup.Actor].TryGetValue(monster.ActorSNO, out var actorAsset) &&
+                    actorAsset.Data is ActorData actorData && actorData.TagMap != null &&
+                    actorData.TagMap.ContainsKey(ActorKeys.TeamID))
+                    teamLine = $"  teamID={actorData.TagMap[ActorKeys.TeamID]}";
+                if (teamLine != "")
+                    Console.WriteLine($"        {teamLine.Trim()}");
 
                 if (monster.SNOSkillKit > 0 && data.Assets[SNOGroup.SkillKit].TryGetValue(monster.SNOSkillKit, out var kitAsset))
                 {

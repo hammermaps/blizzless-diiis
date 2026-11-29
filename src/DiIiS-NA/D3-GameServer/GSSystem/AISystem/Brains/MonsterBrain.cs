@@ -568,6 +568,10 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
             // ghosted (e.g. corpse walker invulnerability).
             if (actor is Player player)
             {
+                if (Body.Attributes[GameAttributes.TeamID] >= 0 &&
+                    Body.Attributes[GameAttributes.TeamID] == player.Attributes[GameAttributes.TeamID])
+                    return false;   // Miliz und Wachen stehen im Team des Spielers
+
                 return !player.Attributes[GameAttributes.Loading] &&
                        !player.Attributes[GameAttributes.Is_Helper] &&
                        player.World.BuffManager.GetFirstBuff<ActorGhostedBuff>(player) == null;
@@ -577,6 +581,17 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
             if (actor is Minion minion)
             {
                 return !minion.Attributes[GameAttributes.Is_Helper];
+            }
+
+            // Kreatur gegen Kreatur: nur wenn beide ein Team fuehren und die Teams sich
+            // unterscheiden. Gemessen an den Daten: Miliz und Torwachen tragen TeamID 2 wie der
+            // Spieler, die Untoten 10. Ohne diesen Zweig konnten die Bogenschuetzen auf den
+            // Tuermen nie schiessen, weil Monster als Ziel gar nicht in Frage kamen.
+            if (actor is Monster otherMonster)
+            {
+                var ownTeam = Body.Attributes[GameAttributes.TeamID];
+                var otherTeam = otherMonster.Attributes[GameAttributes.TeamID];
+                return ownTeam >= 0 && otherTeam >= 0 && ownTeam != otherTeam;
             }
 
             // Hirelings (Templar, Scoundrel, Enchantress, Leah) are always

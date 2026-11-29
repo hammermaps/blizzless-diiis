@@ -103,7 +103,10 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 
 				if (_powerDelay.TimedOut)
 				{
-					var monsters = Body.GetObjectsInRange<Monster>(40f).Where(m => m.Visible & !m.Dead).ToList();
+					var monsters = Body.GetObjectsInRange<Monster>(40f)
+						.Where(m => m.Visible & !m.Dead && m != Body && HasOtherTeam(m))
+						.OrderBy(m => PowerMath.Distance2D(m.Position, Body.Position))
+						.ToList();
 					if (monsters.Count != 0)
 					{
 						_target = monsters[0];
@@ -143,6 +146,18 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 					}
 				}
 			}
+		}
+
+		/// <summary>
+		/// Trägt die andere Kreatur ein anderes Team als dieser Schütze? Gemessen an den Daten:
+		/// Miliz und Torwachen führen TeamID 2 wie der Spieler, die Untoten 10. Kreaturen ohne
+		/// Teamangabe (-1) bleiben außen vor, damit nicht versehentlich alles als Feind gilt.
+		/// </summary>
+		private bool HasOtherTeam(Monster other)
+		{
+			var own = Body.Attributes[GameAttributes.TeamID];
+			var theirs = other.Attributes[GameAttributes.TeamID];
+			return own >= 0 && theirs >= 0 && own != theirs;
 		}
 
 		/// <summary>Picks a random implemented power from the preset list.</summary>
