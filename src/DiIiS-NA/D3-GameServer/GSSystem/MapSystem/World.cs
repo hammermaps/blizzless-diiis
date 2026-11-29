@@ -452,7 +452,18 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 
 			foreach (var actor in _updateScratch) // trigger the updates.
 			{
-				actor.Update(tickCounter);
+				try
+				{
+					actor.Update(tickCounter);
+				}
+				catch (Exception ex)
+				{
+					// Eine einzelne fehlerhafte Faehigkeit darf den Welttakt nicht kippen. Vorher
+					// brach die Ausnahme die Schleife ab, und alle Akteure hinter dem werfenden
+					// Actor fielen fuer diesen Tick aus - im Spiel sah das aus, als reagierten die
+					// meisten Monster nicht.
+					Logger.WarnException(ex, $"actor update failed for {actor.GetType().Name}");
+				}
 			}
 
 			var actorsMs = phaseWatch.Elapsed.TotalMilliseconds;

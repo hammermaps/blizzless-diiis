@@ -49,11 +49,17 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				if (User is Player user)
 				{
-					user.InGameClient.SendMessage(new FloatingNumberMessage
+					// Nur melden, wenn der Akteur diesem Spieler bekannt ist. DynamicID greift
+					// sonst in eine Zuordnung, die den Akteur nicht enthaelt, und die Ausnahme
+					// riss bisher den ganzen Welttakt mit.
+					if (user.RevealedObjects.TryGetValue(Target.GlobalID, out var actorId))
 					{
-						ActorID = Target.DynamicID(user),
-						Type = _floatMessage.Value
-					});
+						user.InGameClient.SendMessage(new FloatingNumberMessage
+						{
+							ActorID = actorId,
+							Type = _floatMessage.Value
+						});
+					}
 				}
 			}
 
